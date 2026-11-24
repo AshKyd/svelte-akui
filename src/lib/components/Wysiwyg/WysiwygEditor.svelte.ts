@@ -3,6 +3,7 @@ import type { Editor } from "@tiptap/core";
 import type { Node as ProseNode } from "@tiptap/pm/model";
 import type { SlashMenuConfig } from "./slashItems";
 import { tidyMarkdown } from "./markdownTidy";
+import { markdownToParseFromPaste } from "./markdownPaste";
 
 export type { SlashItem, SlashMenuConfig } from "./slashItems";
 
@@ -297,8 +298,13 @@ export class WysiwygEditorController {
             const fn = this.#options.transformPastedText;
             return fn ? fn(text, plain) : text;
           },
-          handlePaste: (_view, event) =>
-            Boolean(this.#options.handlePaste?.(event)),
+          handlePaste: (view, event) => {
+            if (this.#options.handlePaste?.(event)) return true;
+            return this.#pasteMarkdown(
+              view.state.selection.$from.parent,
+              event,
+            );
+          },
         },
         // Listen to content changes and synchronise value state
         onUpdate: ({ editor }) => {
@@ -325,6 +331,31 @@ export class WysiwygEditorController {
     } finally {
       this.#resolveReady?.();
     }
+  }
+
+  /**
+   * Pastes plain-text markdown as rich text (see `markdownToParseFromPaste`). Returns false to let
+   * ProseMirror paste as usual: inside a code block, for rich HTML, or for text with no markdown.
+   */
+  #pasteMarkdown(parent: ProseNode, event: ClipboardEvent): boolean {
+    const editor = this.#editor;
+    const clipboard = event.clipboardData;
+    if (!editor || !clipboard || parent.type.spec.code) return false;
+
+    const pasted = markdownToParseFromPaste({
+      text: clipboard.getData("text/plain"),
+      html: clipboard.getData("text/html"),
+    });
+    if (pasted === null) return false;
+
+    const { transformPastedText } = this.#options;
+    const markdown = transformPastedText
+      ? transformPastedText(pasted, false)
+      : pasted;
+    event.preventDefault();
+    return editor.commands.insertContent(prepareMarkdown(markdown), {
+      contentType: "markdown",
+    });
   }
 
   /** Resolves once the editor has loaded (or failed to), i.e. its content is on screen. */
