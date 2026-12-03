@@ -52,6 +52,10 @@
   import { windowRows } from "./windowRows.js";
   import { measureContentWidth } from "./measureContentWidth.js";
   import DetailsTableSortMenu from "./DetailsTableSortMenu.svelte";
+  import {
+    DetailsTableReorder,
+    type DetailsTableReorderEvent,
+  } from "./detailsTableReorder.svelte.js";
 
   interface Props {
     /** Rows loaded so far. */
@@ -112,6 +116,11 @@
     onrowclick?: (row: T, event: MouseEvent | KeyboardEvent) => void;
     /** Extra class for a row, e.g. to dim archived items. */
     rowClass?: (row: T) => string | undefined;
+    /**
+     * Called when a row is dragged (or moved with Alt + Up/Down) to a new place. Turns on dragging
+     * whole rows, which is off while `sort` is set. Reorder `rows` here.
+     */
+    onreorder?: (event: DetailsTableReorderEvent<T>) => void;
     /** Table-wide cell renderer, used by columns without their own `cell`. */
     cell?: Snippet<[T, DetailsTableColumn<T>, number]>;
     /** Shown when there are no rows. */
@@ -151,6 +160,7 @@
     selected = $bindable(new Set<string>()),
     onrowclick,
     rowClass,
+    onreorder,
     cell,
     emptyState,
     loadingRow,
@@ -244,6 +254,34 @@
   );
   const visibleRows = $derived(displayRows.slice(visible.start, visible.end));
 
+  // ---------------------------------------------------------------------------
+  // Drag to reorder
+  // ---------------------------------------------------------------------------
+
+  /**
+   * A sorted view isn't the manual order, so dropping a row there would mean nothing. Rows can
+   * only be dragged while they are in the consumer's own order.
+   */
+  const canReorderRows = $derived(Boolean(onreorder) && !sort);
+
+  const reorder = new DetailsTableReorder<T>(() => ({
+    enabled: canReorderRows,
+    rows: displayRows,
+    rowKey,
+    rowHeight,
+    scroller,
+    rowLabel: (row) => String(readCellValue(row, titleColumn)),
+    onreorder,
+  }));
+
+  /** The row being dragged, drawn as a ghost that stays rendered when its own row is windowed out. */
+  const draggedRow = $derived.by(() => {
+    const { drag } = reorder;
+    if (!drag) return null;
+    const row = displayRows[drag.index];
+    return row && rowKey(row) === drag.key ? row : null;
+  });
+
   const DEFAULT_MIN_COLUMN_WIDTH = 48;
   const KEYBOARD_RESIZE_STEP = 16;
 
@@ -326,21 +364,24 @@
     const widen = (column: DetailsTableColumn<T>, width: number) =>
       measured.set(column.key, Math.max(measured.get(column.key) ?? 0, width));
 
+    // Cells are matched to columns by `data-column-key`, not position, so an extra element in a
+    // row (or a header cell without a column) can't shift every index by one.
+    const columnByKey = new Map(columns.map((column) => [column.key, column]));
+    const columnOf = (element: HTMLElement) =>
+      columnByKey.get(element.dataset.columnKey ?? "");
     root
       .querySelectorAll<HTMLElement>(".akui-details-head-cell")
-      .forEach((headCell, index) => {
+      .forEach((headCell) => {
         const content = headCell.querySelector<HTMLElement>(".head-content");
-        if (content && columns[index])
-          widen(columns[index], measureContentWidth(content, headCell));
+        const column = columnOf(headCell);
+        if (content && column)
+          widen(column, measureContentWidth(content, headCell));
       });
     root
       .querySelectorAll<HTMLElement>(".akui-details-row .akui-details-cell")
       .forEach((cell) => {
-        const index = Array.prototype.indexOf.call(
-          cell.parentElement!.children,
-          cell,
-        );
-        if (columns[index]) widen(columns[index], measureContentWidth(cell));
+        const column = columnOf(cell);
+        if (column) widen(column, measureContentWidth(cell));
       });
 
     // Columns with their own `width` aren't fitted, but `fitFlex` needs their size to find the spare space.
@@ -611,6 +652,27 @@
     )
       return;
     if (displayRows.length === 0) return;
+
+    // Alt + Up/Down moves the active row, the keyboard version of dragging it. The active row
+    // follows it, so repeated presses keep moving the same row.
+    if (
+      event.altKey &&
+      canReorderRows &&
+      (event.key === "ArrowUp" || event.key === "ArrowDown")
+    ) {
+      event.preventDefault();
+      const activeRow = displayRows[activeIndex];
+      if (!activeRow) return;
+      const movedTo = reorder.moveBy(
+        activeRow,
+        event.key === "ArrowUp" ? -1 : 1,
+      );
+      if (movedTo === null) return;
+      activeIndex = movedTo;
+      scrollIndexIntoView(movedTo);
+      return;
+    }
+
     const lastIndex = displayRows.length - 1;
     const pageSize = Math.max(1, Math.floor(viewportHeight / rowHeight) - 1);
 
@@ -663,6 +725,44 @@
   {/if}
 {/snippet}
 
+<!-- A row's contents, shared by the real row and the ghost drawn while it is dragged. -->
+{#snippet rowCells(row: T, index: number)}
+  {#if isList}
+    <div class="list-title" role="gridcell" aria-label={titleColumn.label}>
+      {@render cellContent(row, titleColumn, index)}
+    </div>
+    {#each listValueColumns as column (column.key)}
+      <div class="list-line">
+        {#if listLabels}
+          <span class="list-label" aria-hidden="true">{column.label}</span>
+        {/if}
+        <div
+          class="list-value"
+          class:labelled={listLabels}
+          style:width={column.listWidth}
+          style:flex={column.listWidth ? "none" : undefined}
+          style:text-align={listLabels ? undefined : (column.align ?? "left")}
+          role="gridcell"
+          aria-label={column.label}
+        >
+          {@render cellContent(row, column, index)}
+        </div>
+      </div>
+    {/each}
+  {:else}
+    {#each columns as column (column.key)}
+      <div
+        class="akui-details-cell"
+        style:text-align={column.align ?? "left"}
+        role="gridcell"
+        data-column-key={column.key}
+      >
+        {@render cellContent(row, column, index)}
+      </div>
+    {/each}
+  {/if}
+{/snippet}
+
 <div
   bind:this={tableEl}
   class="akui-details-table {className}"
@@ -670,6 +770,7 @@
   class:no-lines={!showLines}
   class:borderless={!border}
   class:list={isList}
+  class:dragging={reorder.drag !== null}
   style:height
   style:--akui-details-columns={gridTemplateColumns}
   style:--akui-details-row-height="{rowHeight}px"
@@ -681,6 +782,7 @@
   aria-rowcount={hasMore ? -1 : displayRows.length + 1}
   aria-multiselectable="true"
   aria-activedescendant={activeRowId}
+  aria-keyshortcuts={canReorderRows ? "Alt+ArrowUp Alt+ArrowDown" : undefined}
   onkeydown={handleKeydown}
 >
   <!--
@@ -724,6 +826,7 @@
           <div
             class="akui-details-head-cell"
             class:sortable={column.sortable}
+            data-column-key={column.key}
             style:text-align={column.align ?? "left"}
             role="columnheader"
             aria-sort={isSorted
@@ -810,63 +913,47 @@
       >
         {#each visibleRows as row, offset (rowKey(row))}
           {@const index = visible.start + offset}
+          {@const shiftY = reorder.shiftFor(index)}
           <!-- Keyboard use is handled once on the grid (arrow keys move `activeIndex`). -->
           <div
             id="{tableId}-row-{rowKey(row)}"
             class="akui-details-row {rowClass?.(row) ?? ''}"
             class:list-card={isList}
+            class:reorderable={canReorderRows}
             class:selected={selected.has(rowKey(row))}
             class:active={index === activeIndex}
+            class:shifting={reorder.drag !== null}
+            class:drag-placeholder={reorder.drag?.index === index}
+            style:transform={shiftY ? `translateY(${shiftY}px)` : undefined}
             role="row"
             aria-rowindex={index + 2}
             aria-selected={selected.has(rowKey(row))}
             tabindex="-1"
             onclick={(event) => handleRowClick(row, index, event)}
+            onpointerdown={(event) => reorder.press(row, event)}
             onkeydown={null}
           >
-            {#if isList}
-              <div
-                class="list-title"
-                role="gridcell"
-                aria-label={titleColumn.label}
-              >
-                {@render cellContent(row, titleColumn, index)}
-              </div>
-              {#each listValueColumns as column (column.key)}
-                <div class="list-line">
-                  {#if listLabels}
-                    <span class="list-label" aria-hidden="true"
-                      >{column.label}</span
-                    >
-                  {/if}
-                  <div
-                    class="list-value"
-                    class:labelled={listLabels}
-                    style:width={column.listWidth}
-                    style:flex={column.listWidth ? "none" : undefined}
-                    style:text-align={listLabels
-                      ? undefined
-                      : (column.align ?? "left")}
-                    role="gridcell"
-                    aria-label={column.label}
-                  >
-                    {@render cellContent(row, column, index)}
-                  </div>
-                </div>
-              {/each}
-            {:else}
-              {#each columns as column (column.key)}
-                <div
-                  class="akui-details-cell"
-                  style:text-align={column.align ?? "left"}
-                  role="gridcell"
-                >
-                  {@render cellContent(row, column, index)}
-                </div>
-              {/each}
-            {/if}
+            {@render rowCells(row, index)}
           </div>
         {/each}
+
+        <!--
+          The dragged row follows the pointer as a separate copy outside the windowed rows, so
+          autoscroll can't unrender it. Its own row stays as a hidden placeholder.
+        -->
+        {#if draggedRow && reorder.drag}
+          <div
+            class="akui-details-row akui-details-row-dragging {rowClass?.(
+              draggedRow,
+            ) ?? ''}"
+            class:list-card={isList}
+            style:top="{reorder.drag.index * rowHeight}px"
+            style:transform="translateY({reorder.drag.offsetY}px)"
+            aria-hidden="true"
+          >
+            {@render rowCells(draggedRow, reorder.drag.index)}
+          </div>
+        {/if}
       </div>
     {/if}
 
@@ -886,6 +973,12 @@
       aria-hidden="true"
     ></div>
   </div>
+
+  {#if onreorder}
+    <div class="akui-details-visually-hidden" role="status">
+      {reorder.announcement}
+    </div>
+  {/if}
 </div>
 
 <style>
@@ -1138,6 +1231,55 @@
 
   .list-value.labelled {
     text-align: right;
+  }
+
+  /* Drag to reorder (see detailsTableReorder.svelte.ts). The ghost is placed against the body. */
+  .akui-details-body {
+    position: relative;
+  }
+
+  .akui-details-row.shifting {
+    transition: transform 150ms ease;
+  }
+
+  /* The real row keeps its space while its ghost is dragged; the rows it passes slide over it. */
+  .akui-details-row.drag-placeholder {
+    visibility: hidden;
+  }
+
+  .akui-details-row-dragging {
+    position: absolute;
+    left: 0;
+    z-index: 1;
+    background-color: var(--akui-bg, #fff);
+    box-shadow: 0 2px 8px rgb(0 0 0 / 0.2);
+    pointer-events: none;
+  }
+
+  /*
+   * The whole row is the drag target. No text selection, or a mouse drag would select text before
+   * it passes the drag threshold, and no iOS long-press callout, which would cover a touch drag.
+   * Touch panning stays on, so swipes still scroll; a long press starts the drag instead.
+   */
+  .akui-details-row.reorderable {
+    cursor: grab;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  .akui-details-table.dragging,
+  .akui-details-table.dragging .akui-details-row {
+    cursor: grabbing;
+  }
+
+  .akui-details-visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
   .akui-details-empty,

@@ -177,6 +177,57 @@
 
   let selected = $state(new Set<string>());
   let columnWidths = $state<Record<string, number>>({});
+
+  // ---------------------------------------------------------------------------
+  // Drag to reorder
+  // ---------------------------------------------------------------------------
+
+  interface BakeOffEntry {
+    id: string;
+    baker: string;
+    bake: string;
+    /** Minutes the judges need with it. */
+    minutes: number;
+  }
+
+  /** The table never reorders `rows` itself; the consumer moves the item, as here. */
+  function moveItem<T>(list: T[], from: number, to: number) {
+    return list.toSpliced(from, 1).toSpliced(to, 0, list[from]);
+  }
+
+  let bakeOff = $state<BakeOffEntry[]>(
+    [
+      ["The Mayor of Puddingfold", "Opening remarks (mercifully short)", 5],
+      ["Granny Fernbottom", "Seven-layer moonberry trifle", 12],
+      ["Pip Cobblewick", "Slightly singed gingerbread gazebo", 8],
+      ["The Hedge Witch Collective", "Self-buttering crumpets", 10],
+      ["Bram Underhill", "Turnip and thyme tarte tatin", 9],
+      ["Dame Hazel", "Scones that hum when warm", 7],
+      ["Mossy the Troll (bridge 4)", "Rock cakes, literally", 6],
+    ].map(([baker, bake, minutes], index) => ({
+      id: `bake-${index}`,
+      baker: baker as string,
+      bake: bake as string,
+      minutes: minutes as number,
+    })),
+  );
+  let bakeOffSort = $state<DetailsTableSort | null>(null);
+  let bakeOffAsList = $state(false);
+
+  const bakeOffColumns: DetailsTableColumn<BakeOffEntry>[] = [
+    { key: "baker", label: "Baker", sortable: true },
+    { key: "bake", label: "Bake", sortable: true, width: "minmax(10rem, 2fr)" },
+    {
+      key: "minutes",
+      label: "Judging (min)",
+      sortable: true,
+      align: "right",
+      width: "8rem",
+    },
+  ];
+
+  /** Long enough that dragging to the end has to autoscroll far past the rendered rows. */
+  let longQueue = $state(makeSpells(1, 2000));
 </script>
 
 <Story name="Default">
@@ -601,6 +652,54 @@
       rowKey={(row) => row.id}
       height="20rem"
       showLines={false}
+    />
+  {/snippet}
+</Story>
+
+<Story name="Drag to reorder">
+  {#snippet children()}
+    <p>
+      Drag any row (long-press first on touch), or select a row and press Alt +
+      Up or Down. Dragging is off while a column is sorted.
+    </p>
+    <p>
+      <label>
+        <input type="checkbox" bind:checked={bakeOffAsList} /> List layout
+      </label>
+      {#if bakeOffSort}
+        <Button
+          size="small"
+          label="Clear sort"
+          onclick={() => (bakeOffSort = null)}
+        />
+      {/if}
+    </p>
+    <DetailsTable
+      rows={bakeOff}
+      columns={bakeOffColumns}
+      rowKey={(row) => row.id}
+      layout={bakeOffAsList ? "list" : "table"}
+      height="22rem"
+      aria-label="Bake-off running order"
+      bind:sort={bakeOffSort}
+      onreorder={({ from, to }) => (bakeOff = moveItem(bakeOff, from, to))}
+    />
+  {/snippet}
+</Story>
+
+<Story name="Drag to reorder (2,000 rows)">
+  {#snippet children()}
+    <p>
+      Drag a row to the bottom edge to autoscroll. The dragged row stays drawn
+      while its own row is windowed out.
+    </p>
+    <DetailsTable
+      rows={longQueue}
+      {columns}
+      rowKey={(row) => row.id}
+      height="24rem"
+      aria-label="Spell queue"
+      onreorder={({ from, to }) => (longQueue = moveItem(longQueue, from, to))}
     />
   {/snippet}
 </Story>

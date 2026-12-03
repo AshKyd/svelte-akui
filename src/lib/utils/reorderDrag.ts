@@ -1,7 +1,7 @@
 /**
  * Pointer-driven "drag to reorder" for a vertical run of sibling elements.
  *
- * Shared by the `Wysiwyg` task items and the `Tree`. It owns the pointer maths only; the caller
+ * Shared by the `Wysiwyg` task items, the `Tree` and the `DetailsTable`. It owns the pointer maths only; the caller
  * draws the result. While dragging, `onUpdate` reports how far the dragged item has been pulled
  * (`offsetY`), the gap it would drop into (`slot`) and how far its siblings must slide to make room
  * (`shiftY`). The caller renders those as CSS transforms, so the real order never changes until
@@ -138,26 +138,67 @@ export function startReorderDrag({
   index,
   minSlot = 0,
   maxSlot = items.length,
-  event,
-  onUpdate,
-  onEnd,
-  isActive = () => true,
+  ...rest
 }: ReorderDragOptions): (() => void) | null {
   const dragged = items[index];
   if (!dragged) return null;
-  event.preventDefault();
 
   const scrollContainer = nearestScrollContainer(dragged);
-  const scrollOffset = () =>
-    scrollContainer ? scrollContainer.scrollTop : window.scrollY;
+  const scrollOffset = scrollContainer
+    ? scrollContainer.scrollTop
+    : window.scrollY;
 
   // Measure once, before anything moves: transforms during the drag would skew later readings.
   // Positions are in document coordinates (client + scroll) so autoscrolling doesn't shift them.
   const rects = items.map((item) => {
     const { top, bottom } = item.getBoundingClientRect();
-    return { top: top + scrollOffset(), bottom: bottom + scrollOffset() };
+    return { top: top + scrollOffset, bottom: bottom + scrollOffset };
   });
+
+  return startReorderDragFromRects({
+    rects,
+    index,
+    minSlot,
+    maxSlot,
+    scrollContainer,
+    ...rest,
+  });
+}
+
+export interface ReorderDragFromRectsOptions extends Omit<
+  ReorderDragOptions,
+  "items"
+> {
+  /**
+   * Every sibling's top and bottom, in order. Only the distances between them matter, so any
+   * frame works as long as it scrolls with the items (e.g. `index * rowHeight` for fixed rows).
+   */
+  rects: readonly { top: number; bottom: number }[];
+  /** Element scrolled while dragging near its edges. Null scrolls with the window. */
+  scrollContainer: HTMLElement | null;
+}
+
+/**
+ * Same as `startReorderDrag`, but from rectangles the caller supplies. Used by windowed lists
+ * (`DetailsTable`), where most items aren't in the DOM to be measured but have a known height.
+ */
+export function startReorderDragFromRects({
+  rects,
+  index,
+  minSlot = 0,
+  maxSlot = rects.length,
+  scrollContainer,
+  event,
+  onUpdate,
+  onEnd,
+  isActive = () => true,
+}: ReorderDragFromRectsOptions): (() => void) | null {
   const own = rects[index];
+  if (!own) return null;
+  event.preventDefault();
+
+  const scrollOffset = () =>
+    scrollContainer ? scrollContainer.scrollTop : window.scrollY;
 
   // The item stays between the first and last slots it may take.
   const minOffset = rects[minSlot].top - own.top;
