@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.0](https://github.com/AshKyd/svelte-akui/compare/v1.0.1...v1.1.0) (2026-12-03)
+
+### Features
+
+- **details-table:** drag whole rows to reorder ([9cc932c](https://github.com/AshKyd/svelte-akui/commit/9cc932c1d55c12f56b06f34bd29ff0f572e7a982))
+- **wysiwyg:** paste plain-text markdown as rich text ([f412d3b](https://github.com/AshKyd/svelte-akui/commit/f412d3b5d97962d85cd3372e2fae1dad24f6334c))
+
 ## [1.0.1](https://github.com/AshKyd/svelte-akui/compare/v1.0.0...v1.0.1) (2026-11-12)
 
 ### Bug Fixes
