@@ -1,9 +1,10 @@
 import type { Action } from "svelte/action";
-import type { Editor } from "@tiptap/core";
+import type { Editor, JSONContent } from "@tiptap/core";
 import type { Node as ProseNode } from "@tiptap/pm/model";
 import type { SlashMenuConfig } from "./slashItems";
 import { tidyMarkdown } from "./markdownTidy";
 import { markdownToParseFromPaste } from "./markdownPaste";
+import { dropConflictingMarks } from "./markdownMarks";
 
 export type { SlashItem, SlashMenuConfig } from "./slashItems";
 
@@ -58,6 +59,18 @@ export function preserveEmptyChecklistItems(markdown: string): string {
  */
 const prepareMarkdown = (markdown: string) =>
   tidyMarkdown(preserveEmptyChecklistItems(markdown));
+
+const EMPTY_DOC: JSONContent = { type: "doc", content: [] };
+
+/**
+ * Parses markdown into editor JSON with `@tiptap/markdown`, minus mark combinations the schema
+ * rejects (see `dropConflictingMarks`). Used instead of `contentType: "markdown"`, which would
+ * pass the unchecked JSON straight in and throw on markdown like `` *`code`* ``.
+ */
+const parseMarkdown = (editor: Editor, markdown: string): JSONContent => {
+  const json = editor.markdown?.parse(prepareMarkdown(markdown)) ?? EMPTY_DOC;
+  return dropConflictingMarks(json, editor.schema);
+};
 
 const EMPTY_HEADING_DOC = {
   type: "doc",
@@ -172,8 +185,7 @@ export class WysiwygEditorController {
       editor.commands.setContent(EMPTY_HEADING_DOC, { emitUpdate: false });
       return;
     }
-    editor.commands.setContent(prepareMarkdown(markdown), {
-      contentType: "markdown",
+    editor.commands.setContent(parseMarkdown(editor, markdown), {
       emitUpdate: false,
     });
   }
@@ -289,6 +301,16 @@ export class WysiwygEditorController {
         extensions,
         content: prepareMarkdown(this.#value),
         contentType: "markdown",
+        // Runs after `Markdown` has parsed `content` into JSON, before the document is built.
+        onBeforeCreate: ({ editor }) => {
+          const { content } = editor.options;
+          if (!content || typeof content !== "object" || Array.isArray(content))
+            return;
+          editor.options.content = dropConflictingMarks(
+            content as JSONContent,
+            editor.schema,
+          );
+        },
         editorProps: {
           transformPastedHTML: (html: string) => {
             const fn = this.#options.transformPastedHTML;
@@ -353,9 +375,7 @@ export class WysiwygEditorController {
       ? transformPastedText(pasted, false)
       : pasted;
     event.preventDefault();
-    return editor.commands.insertContent(prepareMarkdown(markdown), {
-      contentType: "markdown",
-    });
+    return editor.commands.insertContent(parseMarkdown(editor, markdown));
   }
 
   /** Resolves once the editor has loaded (or failed to), i.e. its content is on screen. */
