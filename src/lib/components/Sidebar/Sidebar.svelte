@@ -27,6 +27,8 @@
     width?: string;
     /** Overrides the sidebar's background, text colour, border colour and backdrop filter. Its branding header follows it. */
     surface?: SurfaceStyle;
+    /** Makes the branding header a window title bar under Window Controls Overlay (see `Header`'s `titlebar`). */
+    titlebar?: boolean;
     /** Additional CSS classes for the container. */
     class?: string;
   }
@@ -34,6 +36,7 @@
   let {
     title,
     icon,
+    titlebar = false,
     content,
     footer,
     isOpen = $bindable(true),
@@ -119,6 +122,7 @@
       <Header
         class="akui-sidebar-header"
         pinned={false}
+        {titlebar}
         surface={headerSurface}
       >
         {#snippet title()}

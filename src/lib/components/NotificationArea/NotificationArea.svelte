@@ -191,15 +191,22 @@
     align-items: flex-start;
   }
 
+  /* `--akui-wco-height` keeps top toasts below the window controls in a Window Controls Overlay app. */
   .akui-notification-area.top-right {
     right: calc(var(--akui-space-m, 1rem) + env(safe-area-inset-right, 0px));
-    top: calc(var(--akui-space-m, 1rem) + env(safe-area-inset-top, 0px));
+    top: calc(
+      var(--akui-space-m, 1rem) + env(safe-area-inset-top, 0px) +
+        var(--akui-wco-height, 0px)
+    );
     align-items: flex-end;
   }
 
   .akui-notification-area.top-left {
     left: calc(var(--akui-space-m, 1rem) + env(safe-area-inset-left, 0px));
-    top: calc(var(--akui-space-m, 1rem) + env(safe-area-inset-top, 0px));
+    top: calc(
+      var(--akui-space-m, 1rem) + env(safe-area-inset-top, 0px) +
+        var(--akui-wco-height, 0px)
+    );
     align-items: flex-start;
   }
 

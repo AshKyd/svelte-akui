@@ -152,9 +152,14 @@
     box-sizing: border-box;
   }
 
+  /* The side insets keep the bar clear of the window controls in a Window Controls Overlay title bar
+     (see `Header`'s `titlebar`). Both are 0 outside it. */
   .akui-header-search.takeover {
     position: absolute;
-    inset: 0;
+    top: 0;
+    bottom: 0;
+    left: var(--akui-titlebar-inset-start, 0px);
+    right: var(--akui-titlebar-inset-end, 0px);
     border-bottom: 1px solid
       var(--akui-header-search-border, var(--akui-border-input));
     z-index: 10;
@@ -227,6 +232,15 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
+  }
+
+  /* Drawn over a draggable title bar `Header`: drag regions don't follow stacking, so the bar must
+     opt out or clicks in it would move the window. */
+  @media (display-mode: window-controls-overlay) {
+    .akui-header-search {
+      -webkit-app-region: no-drag;
+      app-region: no-drag;
+    }
   }
 
   /* Background removed from this dark override: it re-applied --akui-bg and defeated `surface`. */

@@ -15,6 +15,8 @@
     onclick?: () => void;
     /** Overrides the header's background, text colour, border colour and backdrop filter. */
     surface?: SurfaceStyle;
+    /** Acts as the window title bar in an installed app with Window Controls Overlay: clears the window controls and drags the window. */
+    titlebar?: boolean;
     /** Additional CSS classes for the header. */
     class?: string;
   }
@@ -24,6 +26,7 @@
     title,
     actions,
     pinned = true,
+    titlebar = false,
     onclick,
     surface,
     class: className = "",
@@ -43,6 +46,7 @@
 <header
   class="akui-header {className}"
   class:pinned
+  class:titlebar
   style={surfaceStyle("header", surface)}
   onclick={handleBackgroundClick}
 >
@@ -122,6 +126,56 @@
     .akui-header {
       height: 3.5rem;
       padding: 0 var(--akui-space-s);
+    }
+  }
+
+  /* --- Title bar (Window Controls Overlay) ---------------------------------
+     The layout region around the header sets `--akui-titlebar-inset-start` / `-end` to the width of
+     the window controls on its side (from the `--akui-wco-*` tokens). Both are 0 outside WCO, so the
+     header looks the same in a browser tab. */
+  .akui-header.titlebar {
+    padding-left: calc(
+      var(--akui-space-m) + var(--akui-titlebar-inset-start, 0px)
+    );
+    padding-right: calc(
+      var(--akui-space-m) + var(--akui-titlebar-inset-end, 0px)
+    );
+  }
+
+  @media (max-width: 768px) {
+    .akui-header.titlebar {
+      padding-left: calc(
+        var(--akui-space-s) + var(--akui-titlebar-inset-start, 0px)
+      );
+      padding-right: calc(
+        var(--akui-space-s) + var(--akui-titlebar-inset-end, 0px)
+      );
+    }
+  }
+
+  /* Drag only while the overlay is shown: the OS swallows clicks on a drag region, which would break
+     `onclick` (click the empty header) in a browser tab or a normal app window. */
+  @media (display-mode: window-controls-overlay) {
+    .akui-header.titlebar {
+      -webkit-app-region: drag;
+      app-region: drag;
+    }
+
+    .akui-header.titlebar
+      :global(
+        :is(
+          button,
+          a,
+          input,
+          select,
+          textarea,
+          [role="button"],
+          [tabindex],
+          [contenteditable]
+        )
+      ) {
+      -webkit-app-region: no-drag;
+      app-region: no-drag;
     }
   }
 </style>

@@ -557,6 +557,26 @@
     z-index: 20;
   }
 
+  /* --- Window Controls Overlay title bar insets ----------------------------
+     The container inherits which window corners it touches (see `TitlebarRegion`). On the desktop split
+     the nested pane starts at the divider, never the window's left edge, and in 'resize' mode with the
+     nested pane shown the main pane no longer reaches the right edge. In focus the pane is fixed to the
+     whole window, so it touches both corners whatever the container does. Stacked panes are full width
+     and keep what they inherit. */
+  .akui-layout-adaptive-pane:not(.is-stacked) .akui-pane-nested {
+    --akui-titlebar-inset-start: 0px;
+  }
+
+  .akui-layout-adaptive-pane:not(.is-stacked):not(.is-overlay):not(.hide-nested)
+    .akui-pane-main {
+    --akui-titlebar-inset-end: 0px;
+  }
+
+  .akui-layout-adaptive-pane.is-overlay.is-focus .akui-pane-nested {
+    --akui-titlebar-inset-start: var(--akui-wco-inset-left);
+    --akui-titlebar-inset-end: var(--akui-wco-inset-right);
+  }
+
   /* The view transition takes its new snapshot as soon as the pane's state flips. If the pane's own CSS
 	   transitions (slide, opacity) were still running, the snapshot would catch it part way, off screen or
 	   transparent, and the full-screen pane would only appear once they finished. Selectors repeat

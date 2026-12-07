@@ -29,6 +29,7 @@
     "!dist/**/*.test.*",
     "!dist/**/*.spec.*",
     "!dist/**/*.stories.*",
+    "!dist/**/stories/**",
     "!dist/components/StorybookDecorator.*"
   ],
   "sideEffects": [

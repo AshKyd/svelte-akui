@@ -2,7 +2,8 @@
   import { defineMeta } from "@storybook/addon-svelte-csf";
   import Header from "./Header.svelte";
   import Button from "../Button/Button.svelte";
-  import Icon from "../Icon/Icon.svelte";
+  import WindowFrameMock from "./stories/WindowFrameMock.svelte";
+  import TitlebarRegion from "../TitlebarRegion/TitlebarRegion.svelte";
 
   const { Story } = defineMeta({
     title: "Components/Header",
@@ -60,4 +61,39 @@
 
 <Story name="Title and Actions">
   <Header title={titleSnippet} actions={actionsSnippet} />
+</Story>
+
+<!-- `titlebar` under a simulated Window Controls Overlay. The full app frame on every platform is in
+     Patterns/Window Controls Overlay. -->
+<Story name="Title Bar: Windows">
+  {#snippet children()}
+    <WindowFrameMock platform="windows" height="10rem" showDragRegions>
+      <!-- A header spanning the whole window touches both top corners. -->
+      <TitlebarRegion left right>
+        <Header
+          titlebar
+          pinned={false}
+          navigation={navigationSnippet}
+          title={titleSnippet}
+          actions={actionsSnippet}
+        />
+      </TitlebarRegion>
+    </WindowFrameMock>
+  {/snippet}
+</Story>
+
+<Story name="Title Bar: macOS">
+  {#snippet children()}
+    <WindowFrameMock platform="macos" height="10rem" showDragRegions>
+      <TitlebarRegion left right>
+        <Header
+          titlebar
+          pinned={false}
+          navigation={navigationSnippet}
+          title={titleSnippet}
+          actions={actionsSnippet}
+        />
+      </TitlebarRegion>
+    </WindowFrameMock>
+  {/snippet}
 </Story>

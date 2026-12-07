@@ -4,6 +4,7 @@
   import { cubicOut } from "svelte/easing";
   import Icon from "../Icon/Icon.svelte";
   import Loader from "../Loader/Loader.svelte";
+  import TitlebarDragStrip from "../TitlebarDragStrip/TitlebarDragStrip.svelte";
   import { Glow } from "../Glow/index.js";
   import { reducedMotion, motion } from "../../hooks/reducedMotion.svelte.js";
 
@@ -223,6 +224,9 @@
     />
   {/if}
 
+  <!-- These pages have no title bar Header, so this is what drags an installed Window Controls Overlay window. -->
+  <TitlebarDragStrip />
+
   {#if backTo}
     <a
       href={backTo}
@@ -368,10 +372,12 @@
       0 2px 8px rgba(0, 0, 0, 0.15);
   }
 
+  /* The `--akui-wco-*` terms move it clear of the window controls in a Window Controls Overlay app
+     (the macOS controls sit right where it would be). They are 0 everywhere else. */
   .akui-layout-focus-shell__back-btn {
     position: fixed;
-    top: 24px;
-    left: 24px;
+    top: calc(24px + var(--akui-wco-height, 0px));
+    left: calc(24px + var(--akui-wco-inset-left, 0px));
     z-index: 100;
     color: var(--akui-fg-secondary);
     display: flex;
@@ -498,8 +504,8 @@
     }
 
     .akui-layout-focus-shell__back-btn {
-      top: 12px;
-      left: 12px;
+      top: calc(12px + var(--akui-wco-height, 0px));
+      left: calc(12px + var(--akui-wco-inset-left, 0px));
     }
   }
 

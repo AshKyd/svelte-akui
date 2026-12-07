@@ -38,6 +38,8 @@
     padding?: "none" | "xs" | "s" | "m" | "l" | "xl" | "xxl";
     /** Container width in px below which the mobile layout is used. */
     mobileBreakpoint?: number;
+    /** Makes its headers window title bars under Window Controls Overlay (see `Header`'s `titlebar`). Place it in a `TitlebarRegion`. */
+    titlebar?: boolean;
     /** Additional CSS classes. */
     class?: string;
   }
@@ -57,6 +59,7 @@
     size = "small",
     padding = "s",
     mobileBreakpoint = 768,
+    titlebar = false,
     class: className = "",
   }: Props = $props();
 
@@ -160,6 +163,7 @@
   {/snippet}
   <Header
     pinned={false}
+    {titlebar}
     {surface}
     navigation={showBack ? detailNavigation : undefined}
     title={detailHeading}
@@ -182,6 +186,7 @@
     >
       <Header
         pinned={false}
+        {titlebar}
         {surface}
         navigation={topNavigation}
         title={headerTitle}
@@ -198,9 +203,9 @@
                 <span class="akui-settings-row-text">
                   <span>{section.label}</span>
                   {#if section.description}
-                    <span class="akui-settings-row-description"
-                      >{section.description}</span
-                    >
+                    <span class="akui-settings-row-description">
+                      {section.description}
+                    </span>
                   {/if}
                 </span>
                 <Icon
@@ -232,6 +237,7 @@
     <div class="akui-settings-column">
       <Header
         pinned={false}
+        {titlebar}
         {surface}
         navigation={topNavigation}
         title={headerTitle}
@@ -294,6 +300,8 @@
     min-width: 0;
     border-right: 1px solid
       var(--akui-settings-border, var(--akui-border-input));
+    /* Window Controls Overlay: the tab column never reaches the window's right edge. */
+    --akui-titlebar-inset-end: 0px;
   }
 
   .akui-settings-tabs {
@@ -305,6 +313,8 @@
     flex-direction: column;
     flex: 1;
     min-width: 0;
+    /* Window Controls Overlay: the section pane starts after the tab column, never at the left edge. */
+    --akui-titlebar-inset-start: 0px;
   }
 
   /* Shared */

@@ -764,6 +764,19 @@ html[data-reduced-motion="true"] ::view-transition-new(page) {
 :root {
   --akui-morph-duration: 0.3s;
 }
+
+/* Window Controls Overlay (installed desktop PWA with `display_override: ["window-controls-overlay"]`).
+   The browser title bar is gone and the window controls float over the top of the page. These say how
+   much of each top corner they cover. Outside WCO the env() values are missing, so all three are 0.
+   Layout regions copy them into `--akui-titlebar-inset-start` / `-end`, which `Header` (with `titlebar`)
+   and `HeaderSearch` add to their padding. Stories override these three to simulate a platform. */
+:root {
+  --akui-wco-inset-left: env(titlebar-area-x, 0px);
+  --akui-wco-inset-right: calc(
+    100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw)
+  );
+  --akui-wco-height: env(titlebar-area-height, 0px);
+}
 ::view-transition-group(akui-note-open) {
   animation-duration: var(--akui-morph-duration);
   animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
